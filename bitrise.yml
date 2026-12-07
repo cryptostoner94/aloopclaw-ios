@@ -3,7 +3,6 @@ default_step_lib_source: https://github.com/bitrise-io/bitrise-steplib.git
 meta:
   bitrise.io:
     stack: osx-xcode-27.2.x
-    machine_type_id: g2.mac.4core
 app:
   envs:
     - PROJECT: AloopClaw.xcodeproj

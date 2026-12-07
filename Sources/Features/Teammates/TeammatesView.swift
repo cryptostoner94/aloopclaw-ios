@@ -162,7 +162,6 @@ struct TeammatesView: View {
             }
             .padding(.vertical, 1)
         }
-        .scrollClipDisabled()
     }
 
     @MainActor

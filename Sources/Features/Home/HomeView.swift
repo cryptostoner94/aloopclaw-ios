@@ -169,7 +169,6 @@ struct HomeView: View {
                     }
                     .padding(.vertical, 2)
                 }
-                .scrollClipDisabled()
             }
         }
     }

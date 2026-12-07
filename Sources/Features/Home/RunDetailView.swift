@@ -71,7 +71,7 @@ struct RunDetailView: View {
                         .foregroundStyle(Theme.secondary)
                 }
                 if let run {
-                    ToolbarItem(placement: .topBarTrailing) {
+                    ToolbarItem(placement: .navigationBarTrailing) {
                         if run.isActive {
                             Button("Cancel") { confirmCancel = true }
                                 .foregroundStyle(Theme.danger)

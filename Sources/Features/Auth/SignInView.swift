@@ -148,13 +148,15 @@ struct SignInView: View {
         isWorking = true
         let emailValue = email.trimmingCharacters(in: .whitespacesAndNewlines)
         Task {
-            defer { isWorking = false }
             do {
                 try await state.signIn(email: emailValue, password: password)
+                isWorking = false
             } catch APIError.unauthorized {
                 errorMessage = "That email and password don't match an AloopClaw account."
+                isWorking = false
             } catch {
                 errorMessage = APIError.describe(error)
+                isWorking = false
             }
         }
     }
@@ -284,14 +286,16 @@ struct SignUpView: View {
         errorMessage = nil
         isWorking = true
         Task {
-            defer { isWorking = false }
             do {
                 try await state.signUp(name: name, email: email, password: password)
+                isWorking = false
                 dismiss()
             } catch APIError.unauthorized {
                 errorMessage = "The account was created but the session couldn't start. Try signing in."
+                isWorking = false
             } catch {
                 errorMessage = APIError.describe(error)
+                isWorking = false
             }
         }
     }

@@ -45,32 +45,36 @@ struct CreateTeammateView: View {
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
-                        if let errorMessage {
-                            ErrorBanner(message: errorMessage)
+                        Group {
+                            if let errorMessage {
+                                ErrorBanner(message: errorMessage)
+                            }
+
+                            fieldLabel("Name")
+                            input("e.g. Inbox Triage", text: $name, icon: "person")
+                                .accessibilityIdentifier("teammateName")
+
+                            fieldLabel("Category")
+                            categoryPicker
+
+                            fieldLabel("Permission")
+                            permissionPicker
+                            Text(permissionNote)
+                                .font(.caption2)
+                                .foregroundStyle(Theme.tertiary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
 
-                        fieldLabel("Name")
-                        input("e.g. Inbox Triage", text: $name, icon: "person")
-                            .accessibilityIdentifier("teammateName")
+                        Group {
+                            fieldLabel("Standing instructions")
+                            instructionsEditor
+                            Text("\(instructions.count) characters · at least 10")
+                                .font(.caption2)
+                                .foregroundStyle(instructions.count >= 10 ? Theme.tertiary : Theme.warning)
 
-                        fieldLabel("Category")
-                        categoryPicker
-
-                        fieldLabel("Permission")
-                        permissionPicker
-                        Text(permissionNote)
-                            .font(.caption2)
-                            .foregroundStyle(Theme.tertiary)
-                            .fixedSize(horizontal: false, vertical: true)
-
-                        fieldLabel("Standing instructions")
-                        instructionsEditor
-                        Text("\(instructions.count) characters · at least 10")
-                            .font(.caption2)
-                            .foregroundStyle(instructions.count >= 10 ? Theme.tertiary : Theme.warning)
-
-                        fieldLabel("Monthly budget cap")
-                        capControl
+                            fieldLabel("Monthly budget cap")
+                            capControl
+                        }
 
                         fieldLabel("Tools")
                         VStack(spacing: 0) {
@@ -163,7 +167,6 @@ struct CreateTeammateView: View {
             }
             .padding(.vertical, 1)
         }
-        .scrollClipDisabled()
     }
 
     private var permissionPicker: some View {
@@ -303,10 +306,10 @@ struct CreateTeammateView: View {
         )
 
         Task {
-            defer { isWorking = false }
             do {
                 struct Envelope: Codable { let teammate: Teammate }
                 let envelope: Envelope = try await state.api.post("/api/teammates", body: request)
+                isWorking = false
                 onCreated(envelope.teammate)
                 dismiss()
             } catch {
@@ -314,6 +317,7 @@ struct CreateTeammateView: View {
                     await state.bootstrap()
                 }
                 errorMessage = APIError.describe(error)
+                isWorking = false
             }
         }
     }

@@ -56,7 +56,7 @@ struct TabScaffold<Content: View>: View {
             .toolbarBackground(Theme.bg, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Menu {
                         if let actor = state.actor {
                             Section("\(actor.name)\n\(actor.email)") {

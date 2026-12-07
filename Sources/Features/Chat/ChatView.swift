@@ -73,10 +73,10 @@ struct ChatView: View {
                         .padding(.bottom, 18)
                     }
                     .scrollDismissesKeyboard(.interactively)
-                    .onChange(of: messages.count) { _, _ in
+                    .onChange(of: messages.count) { _ in
                         scrollToEnd(proxy)
                     }
-                    .onChange(of: isSending) { _, _ in
+                    .onChange(of: isSending) { _ in
                         scrollToEnd(proxy)
                     }
                 }
@@ -316,9 +316,9 @@ struct ChatView: View {
 
     private func resendLast() async {
         errorMessage = nil
-        if messages.last?.role == .user {
-            await requestReply()
-        }
+        messages.removeAll { $0.role == .assistant && $0.failed }
+        guard messages.last?.role == .user else { return }
+        await requestReply()
     }
 
     private func requestReply() async {
@@ -326,13 +326,12 @@ struct ChatView: View {
         isSending = true
         defer { isSending = false }
 
-        let history = messages
+        guard let index = messages.lastIndex(where: { $0.role == .user }) else { return }
+        let last = messages[index]
+        let history = messages[..<index]
             .filter { !$0.failed }
-            .dropLast()
             .suffix(12)
             .map { ChatTurn(role: $0.role.rawValue, content: $0.text) }
-
-        guard let last = messages.last, last.role == .user else { return }
 
         do {
             let reply: ChatReply = try await state.api.post(

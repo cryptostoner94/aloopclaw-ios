@@ -1,0 +1,106 @@
+format_version: "13"
+default_step_lib_source: https://github.com/bitrise-io/bitrise-steplib.git
+meta:
+  bitrise.io:
+    stack: osx-xcode-27.2.x
+    machine_type_id: g2.mac.4core
+app:
+  envs:
+    - PROJECT: AloopClaw.xcodeproj
+    - SCHEME: AloopClaw
+workflows:
+  build:
+    steps:
+      - activate-ssh-key@4:
+          run_if: '{{getenv "SSH_RSA_PRIVATE_KEY" | ne ""}}'
+      - git-clone@8: {}
+      - script@1:
+          title: Install XcodeGen
+          inputs:
+            - content: |-
+                set -euxo pipefail
+                if ! command -v xcodegen >/dev/null 2>&1; then
+                  brew install xcodegen
+                fi
+                xcodegen --version
+      - script@1:
+          title: Generate Xcode project
+          inputs:
+            - content: |-
+                set -euxo pipefail
+                xcodegen generate
+      - script@1:
+          title: Build simulator app
+          inputs:
+            - content: |-
+                set -euxo pipefail
+                xcodebuild \
+                  -project "$PROJECT" \
+                  -scheme "$SCHEME" \
+                  -configuration Release \
+                  -sdk iphonesimulator \
+                  -destination 'generic/platform=iOS Simulator' \
+                  -derivedDataPath "$BITRISE_SOURCE_DIR/build-sim" \
+                  build
+                APP="$BITRISE_SOURCE_DIR/build-sim/Build/Products/Release-iphonesimulator/AloopClaw.app"
+                plutil -p "$APP/Info.plist" | grep -q 'https://aloopclaw-api.vercel.app'
+                mkdir -p "$BITRISE_DEPLOY_DIR"
+                ditto -c -k --sequesterRsrc --keepParent "$APP" "$BITRISE_DEPLOY_DIR/AloopClaw-simulator.zip"
+      - script@1:
+          title: Build unsigned device IPA
+          inputs:
+            - content: |-
+                set -euxo pipefail
+                xcodebuild \
+                  -project "$PROJECT" \
+                  -scheme "$SCHEME" \
+                  -configuration Release \
+                  -sdk iphoneos \
+                  -destination 'generic/platform=iOS' \
+                  -derivedDataPath "$BITRISE_SOURCE_DIR/build-device" \
+                  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+                  ARCHS=arm64 \
+                  build
+                APP="$BITRISE_SOURCE_DIR/build-device/Build/Products/Release-iphoneos/AloopClaw.app"
+                plutil -p "$APP/Info.plist" | grep -q 'https://aloopclaw-api.vercel.app'
+                cd "$BITRISE_SOURCE_DIR/build-device/Build/Products/Release-iphoneos"
+                rm -rf Payload AloopClaw-unsigned.ipa
+                mkdir Payload
+                cp -R "$APP" Payload/AloopClaw.app
+                zip -qry "$BITRISE_DEPLOY_DIR/AloopClaw-unsigned.ipa" Payload
+                unzip -l "$BITRISE_DEPLOY_DIR/AloopClaw-unsigned.ipa" | head -20
+      - deploy-to-bitrise-io@2: {}
+  qa:
+    steps:
+      - activate-ssh-key@4:
+          run_if: '{{getenv "SSH_RSA_PRIVATE_KEY" | ne ""}}'
+      - git-clone@8: {}
+      - script@1:
+          title: Install XcodeGen
+          inputs:
+            - content: |-
+                set -euxo pipefail
+                if ! command -v xcodegen >/dev/null 2>&1; then
+                  brew install xcodegen
+                fi
+                xcodegen generate
+      - script@1:
+          title: Run end-to-end UI tests on a live backend
+          timeout: 1800
+          inputs:
+            - content: |-
+                set -euxo pipefail
+                RUNTIME=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; d=json.load(sys.stdin); rs=[r["identifier"] for r in d["runtimes"] if r.get("isAvailable") and r["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS")]; print(sorted(rs)[-1])')
+                DTYPE=$(xcrun simctl list devicetypes -j | python3 -c 'import json,sys; d=json.load(sys.stdin); ds=[t["identifier"] for t in d["devicetypes"] if t["name"].startswith("iPhone")]; print(sorted(ds)[-1])')
+                echo "Runtime: $RUNTIME  Device: $DTYPE"
+                UDID=$(xcrun simctl create "AloopClaw QA" "$DTYPE" "$RUNTIME")
+                echo "Simulator: $UDID"
+                xcrun simctl boot "$UDID" || true
+                xcodebuild test \
+                  -project "$PROJECT" \
+                  -scheme "$SCHEME" \
+                  -destination "id=$UDID" \
+                  -derivedDataPath "$BITRISE_SOURCE_DIR/build-test" \
+                  -resultBundlePath "$BITRISE_DEPLOY_DIR/AloopClaw-tests.xcresult" \
+                  | tee "$BITRISE_DEPLOY_DIR/xcodebuild-test.log"
+      - deploy-to-bitrise-io@2: {}

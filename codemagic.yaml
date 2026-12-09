@@ -26,7 +26,6 @@ workflows:
         SCHEME: AloopClaw
         BUNDLE_ID: ai.aloopclaw.app
         BACKEND_URL: https://aloopclaw-api.vercel.app
-        ALOOP_ACCOUNT_EMAIL: ""
     scripts:
       - name: Install XcodeGen
         script: |

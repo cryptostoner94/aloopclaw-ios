@@ -1,0 +1,154 @@
+# Codemagic CI/CD for AloopClaw iOS.
+#
+# Free tier: 500 macOS M2 minutes/month on the mac_mini_m2 instance, no billing.
+# No code signing and no Apple Developer Program is used: the device IPA is
+# UNSIGNED (the user re-signs it with their own Apple ID when sideloading) and the
+# simulator .app needs no signature at all.
+#
+# Workflows:
+#   ios-unsigned  default  builds the unsigned device IPA + simulator .app.zip
+#   ios-qa        manual   runs the XCUITests against the live backend
+#                          (WARNING: creates a throwaway account and real runs)
+
+workflows:
+  ios-unsigned:
+    name: AloopClaw - unsigned IPA + simulator app
+    instance_type: mac_mini_m2
+    max_build_duration: 90
+    environment:
+      xcode: latest
+      vars:
+        PROJECT: AloopClaw.xcodeproj
+        SCHEME: AloopClaw
+        BUNDLE_ID: ai.aloopclaw.app
+        BACKEND_URL: https://aloopclaw-api.vercel.app
+    scripts:
+      - name: Install XcodeGen
+        script: |
+          set -euxo pipefail
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate Xcode project
+        script: |
+          set -euxo pipefail
+          xcodegen generate
+          xcodebuild -list -project "$PROJECT"
+
+      - name: Build simulator app (unsigned)
+        script: |
+          set -euxo pipefail
+          xcodebuild build \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build-sim \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee /tmp/xcodebuild_sim.log | tail -n 40
+          APP="build-sim/Build/Products/Release-iphonesimulator/AloopClaw.app"
+          test -d "$APP"
+          mkdir -p build
+          ditto -c -k --sequesterRsrc --keepParent "$APP" build/AloopClaw-simulator.zip
+
+      - name: Build unsigned device app and package IPA
+        script: |
+          set -euxo pipefail
+          xcodebuild build \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build-dev \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            | tee /tmp/xcodebuild_dev.log | tail -n 40
+          APP="build-dev/Build/Products/Release-iphoneos/AloopClaw.app"
+          test -d "$APP"
+          rm -rf build/Payload build/AloopClaw-unsigned.ipa
+          mkdir -p build/Payload
+          cp -R "$APP" build/Payload/AloopClaw.app
+          (cd build && zip -qry AloopClaw-unsigned.ipa Payload)
+
+      - name: Verify IPA contents and metadata
+        script: |
+          set -euxo pipefail
+          APP="build/Payload/AloopClaw.app"
+          plutil -p "$APP/Info.plist"
+          BUNDLE=$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")
+          test "$BUNDLE" = "$BUNDLE_ID"
+          BACKEND=$(plutil -extract ALOOP_BACKEND_URL raw "$APP/Info.plist")
+          test "$BACKEND" = "$BACKEND_URL"
+          unzip -l build/AloopClaw-unsigned.ipa
+          unzip -t build/AloopClaw-unsigned.ipa
+          lipo -info "$APP/AloopClaw"
+          # Expected to fail: the app is unsigned on purpose.
+          codesign -dv "$APP" 2>&1 || echo "OK: app is unsigned as intended"
+
+      - name: Simulator smoke test
+        script: |
+          set -euxo pipefail
+          DEVICE_ID=$(xcrun simctl list devices available | grep -E '^ +iPhone' | head -n1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          test -n "$DEVICE_ID"
+          xcrun simctl boot "$DEVICE_ID" || true
+          xcrun simctl bootstatus "$DEVICE_ID" -b
+          xcrun simctl install "$DEVICE_ID" build-sim/Build/Products/Release-iphonesimulator/AloopClaw.app
+          xcrun simctl launch "$DEVICE_ID" "$BUNDLE_ID"
+          sleep 12
+          xcrun simctl io "$DEVICE_ID" screenshot build/launch.png
+          xcrun simctl spawn "$DEVICE_ID" launchctl list | grep -i "$BUNDLE_ID"
+          echo "OK: app launched and is still running"
+
+    artifacts:
+      - build/AloopClaw-unsigned.ipa
+      - build/AloopClaw-simulator.zip
+      - build/launch.png
+      - /tmp/xcodebuild_sim.log
+      - /tmp/xcodebuild_dev.log
+
+  ios-qa:
+    name: AloopClaw - UI tests against live backend
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+    environment:
+      xcode: latest
+      vars:
+        PROJECT: AloopClaw.xcodeproj
+        SCHEME: AloopClaw
+    scripts:
+      - name: Install XcodeGen
+        script: |
+          set -euxo pipefail
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen generate
+
+      - name: Run XCUITests on the live backend
+        script: |
+          set -euxo pipefail
+          echo "WARNING: these tests sign up a throwaway account and create real runs."
+          DEVICE_ID=$(xcrun simctl list devices available | grep -E '^ +iPhone' | head -n1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          test -n "$DEVICE_ID"
+          xcrun simctl boot "$DEVICE_ID" || true
+          xcrun simctl bootstatus "$DEVICE_ID" -b
+          xcodebuild test \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -destination "platform=iOS Simulator,id=$DEVICE_ID" \
+            -derivedDataPath build-test \
+            -resultBundlePath build/AloopClaw-tests.xcresult \
+            | tee /tmp/xcodebuild_test.log
+
+    artifacts:
+      - build/AloopClaw-tests.xcresult
+      - /tmp/xcodebuild_test.log

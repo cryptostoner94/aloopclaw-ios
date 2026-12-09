@@ -21,8 +21,32 @@ final class AloopClawUITests: XCTestCase {
         XCTAssertTrue(chatTab.waitForExistence(timeout: timeout), "Main tab bar never appeared. The app stayed on auth or hit a network error.")
     }
 
+    private func signInIfConfigured() -> Bool {
+        let env = ProcessInfo.processInfo.environment
+        guard let email = env["ALOOP_TEST_EMAIL"], !email.isEmpty,
+              let password = env["ALOOP_TEST_PASSWORD"], !password.isEmpty else { return false }
+        if app.tabBars.buttons["Chat"].exists { return true }
+
+        let emailField = app.textFields["Email"]
+        guard emailField.waitForExistence(timeout: 60) else { return false }
+        emailField.tap()
+        emailField.typeText(email)
+
+        let passwordField = app.secureTextFields["Password"]
+        guard passwordField.waitForExistence(timeout: 10) else { return false }
+        passwordField.tap()
+        passwordField.typeText(password)
+
+        let submit = app.buttons["signInSubmit"]
+        guard submit.waitForExistence(timeout: 10), submit.isEnabled else { return false }
+        submit.tap()
+        waitForTabBar()
+        return true
+    }
+
     private func signUpIfNeeded() {
         if app.tabBars.buttons["Chat"].exists { return }
+        if signInIfConfigured() { return }
 
         let signUpEntry = app.buttons["Create an account"]
         XCTAssertTrue(signUpEntry.waitForExistence(timeout: 60), "Sign-in screen never appeared.")
@@ -191,5 +215,34 @@ final class AloopClawUITests: XCTestCase {
 
         let approvalPill = text(containing: "Needs approval")
         XCTAssertFalse(approvalPill.exists, "Run was unexpectedly gated on approval despite Run immediately being on.")
+    }
+
+    func testInboxDecideHasNoExpiredApproval() throws {
+        signUpIfNeeded()
+
+        openTab("Inbox")
+
+        let nothing = text(containing: "Nothing needs you")
+        let waiting = text(containing: "Waiting on you")
+        let activity = text(containing: "No activity yet")
+        XCTAssertTrue(
+            nothing.waitForExistence(timeout: 60) || waiting.waitForExistence(timeout: 10) || activity.waitForExistence(timeout: 10),
+            "Inbox never rendered a real state."
+        )
+
+        if waiting.exists {
+            let approve = app.buttons["Approve"].firstMatch
+            if approve.waitForExistence(timeout: 20) {
+                approve.tap()
+                XCTAssertFalse(
+                    text(containing: "expired").waitForExistence(timeout: 10),
+                    "An expired approval was presented as actionable (QA.tech 409 failure)."
+                )
+                XCTAssertFalse(
+                    text(containing: "409").waitForExistence(timeout: 5),
+                    "Inbox surfaced a 409 conflict error when deciding a run."
+                )
+            }
+        }
     }
 }

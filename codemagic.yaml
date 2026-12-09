@@ -1,18 +1,22 @@
 # Codemagic CI/CD for AloopClaw iOS.
 #
 # Free tier: 500 macOS M2 minutes/month on the mac_mini_m2 instance, no billing.
-# No code signing and no Apple Developer Program is used: the device IPA is
-# UNSIGNED (the user re-signs it with their own Apple ID when sideloading) and the
-# simulator .app needs no signature at all.
+# No code signing and no Apple Developer Program is used: the device IPAs are
+# UNSIGNED (re-signed with a free Apple ID when sideloading) and the simulator
+# .app needs no signature at all.
 #
 # Workflows:
-#   ios-unsigned  default  builds the unsigned device IPA + simulator .app.zip
+#   ios-unsigned  default  builds two unsigned IPAs + the simulator .app.zip
+#                          - AloopClaw-generic.ipa   clean, nothing pre-set
+#                          - AloopClaw-personal.ipa  backend URL baked in and
+#                            the account email pre-filled (set ALOOP_ACCOUNT_EMAIL)
 #   ios-qa        manual   runs the XCUITests against the live backend
-#                          (WARNING: creates a throwaway account and real runs)
+#                          (signs up a throwaway account unless ALOOP_TEST_EMAIL /
+#                          ALOOP_TEST_PASSWORD secret vars are set)
 
 workflows:
   ios-unsigned:
-    name: AloopClaw - unsigned IPA + simulator app
+    name: AloopClaw - unsigned IPAs + simulator app
     instance_type: mac_mini_m2
     max_build_duration: 90
     environment:
@@ -22,6 +26,7 @@ workflows:
         SCHEME: AloopClaw
         BUNDLE_ID: ai.aloopclaw.app
         BACKEND_URL: https://aloopclaw-api.vercel.app
+        ALOOP_ACCOUNT_EMAIL: ""
     scripts:
       - name: Install XcodeGen
         script: |
@@ -56,7 +61,7 @@ workflows:
           mkdir -p build
           ditto -c -k --sequesterRsrc --keepParent "$APP" build/AloopClaw-simulator.zip
 
-      - name: Build unsigned device app and package IPA
+      - name: Build unsigned device app
         script: |
           set -euxo pipefail
           xcodebuild build \
@@ -72,24 +77,38 @@ workflows:
             ARCHS=arm64 \
             ONLY_ACTIVE_ARCH=NO \
             | tee /tmp/xcodebuild_dev.log | tail -n 40
+          test -d "build-dev/Build/Products/Release-iphoneos/AloopClaw.app"
+
+      - name: Package generic and personal IPAs
+        script: |
+          set -euxo pipefail
           APP="build-dev/Build/Products/Release-iphoneos/AloopClaw.app"
-          test -d "$APP"
-          rm -rf build/Payload build/AloopClaw-unsigned.ipa
-          mkdir -p build/Payload
-          cp -R "$APP" build/Payload/AloopClaw.app
-          (cd build && zip -qry AloopClaw-unsigned.ipa Payload)
+          rm -rf build/pkg build/*.ipa
+          mkdir -p build/pkg/Payload
+          cp -R "$APP" build/pkg/Payload/AloopClaw.app
+
+          # Generic: exactly as built, nothing pre-set.
+          (cd build/pkg && zip -qry ../AloopClaw-generic.ipa Payload)
+
+          # Personal: same binary, backend URL already in Info.plist, plus a
+          # non-secret sign-in prefill. Never bake credentials or session tokens.
+          plutil -replace ALOOP_PREFILL_EMAIL -string "${ALOOP_ACCOUNT_EMAIL:-}" build/pkg/Payload/AloopClaw.app/Info.plist
+          (cd build/pkg && zip -qry ../AloopClaw-personal.ipa Payload)
+
+          unzip -l build/AloopClaw-generic.ipa
+          unzip -l build/AloopClaw-personal.ipa
 
       - name: Verify IPA contents and metadata
         script: |
           set -euxo pipefail
-          APP="build/Payload/AloopClaw.app"
+          APP="build/pkg/Payload/AloopClaw.app"
           plutil -p "$APP/Info.plist"
           BUNDLE=$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")
           test "$BUNDLE" = "$BUNDLE_ID"
           BACKEND=$(plutil -extract ALOOP_BACKEND_URL raw "$APP/Info.plist")
           test "$BACKEND" = "$BACKEND_URL"
-          unzip -l build/AloopClaw-unsigned.ipa
-          unzip -t build/AloopClaw-unsigned.ipa
+          unzip -t build/AloopClaw-generic.ipa
+          unzip -t build/AloopClaw-personal.ipa
           lipo -info "$APP/AloopClaw"
           # Expected to fail: the app is unsigned on purpose.
           codesign -dv "$APP" 2>&1 || echo "OK: app is unsigned as intended"
@@ -109,7 +128,8 @@ workflows:
           echo "OK: app launched and is still running"
 
     artifacts:
-      - build/AloopClaw-unsigned.ipa
+      - build/AloopClaw-generic.ipa
+      - build/AloopClaw-personal.ipa
       - build/AloopClaw-simulator.zip
       - build/launch.png
       - /tmp/xcodebuild_sim.log
@@ -136,7 +156,8 @@ workflows:
       - name: Run XCUITests on the live backend
         script: |
           set -euxo pipefail
-          echo "WARNING: these tests sign up a throwaway account and create real runs."
+          echo "Live backend: https://aloopclaw-api.vercel.app"
+          echo "Uses ALOOP_TEST_EMAIL/ALOOP_TEST_PASSWORD if set, else signs up a throwaway account."
           DEVICE_ID=$(xcrun simctl list devices available | grep -E '^ +iPhone' | head -n1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
           test -n "$DEVICE_ID"
           xcrun simctl boot "$DEVICE_ID" || true

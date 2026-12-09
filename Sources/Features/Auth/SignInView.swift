@@ -34,7 +34,11 @@ struct SignInView: View {
                 .environmentObject(state)
         }
         .onAppear {
-            if email.isEmpty { email = state.lastEmail }
+            if email.isEmpty {
+                let saved = state.lastEmail
+                let baked = Bundle.main.object(forInfoDictionaryKey: "ALOOP_PREFILL_EMAIL") as? String ?? ""
+                email = saved.isEmpty ? baked : saved
+            }
         }
     }
 

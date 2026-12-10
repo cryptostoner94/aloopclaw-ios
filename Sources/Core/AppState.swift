@@ -27,6 +27,9 @@ final class AppState: ObservableObject {
             where key.hasPrefix("chat.history.") || key == "lastEmail" || key == "lastName" {
                 UserDefaults.standard.removeObject(forKey: key)
             }
+            if let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
+                try? FileManager.default.removeItem(at: support.appendingPathComponent("Chats", isDirectory: true))
+            }
         }
 
         monitor.pathUpdateHandler = { [weak self] path in

@@ -6,6 +6,8 @@ struct NewTaskView: View {
 
     let template: Template?
     let teammate: Teammate?
+    var initialTitle: String = ""
+    var initialInstructions: String = ""
     let onCreated: (Run) -> Void
 
     @State private var teammates: [Teammate] = []
@@ -234,6 +236,8 @@ struct NewTaskView: View {
             } else {
                 selectedAgentID = teammates.first?.id
             }
+            if title.isEmpty, !initialTitle.isEmpty { title = initialTitle }
+            if instructions.isEmpty, !initialInstructions.isEmpty { instructions = initialInstructions }
             if let template {
                 if title.isEmpty { title = template.name }
                 if instructions.isEmpty { instructions = template.instructions ?? template.blurb ?? "" }

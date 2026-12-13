@@ -156,7 +156,7 @@ struct Artifact: Codable, Identifiable {
     let createdAt: Date?
 }
 
-struct RunEvent: Codable, Identifiable {
+struct RunEvent: Codable, Identifiable, Equatable {
     let seq: Int
     let at: Date?
     let type: String

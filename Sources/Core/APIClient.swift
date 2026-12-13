@@ -36,17 +36,6 @@ enum StreamEvent: Equatable {
     case runState(state: String, actualMicro: Int)
     case done
     case error(String)
-
-    static func == (lhs: StreamEvent, rhs: StreamEvent) -> Bool {
-        switch (lhs, rhs) {
-        case let .hello(l), let .hello(r): return l.runId == r.runId && l.cursor == r.cursor && l.state == r.state
-        case let .runEvent(l), let .runEvent(r): return l == r
-        case let .runState(l), let .runState(r): return l.state == r.state && l.actualMicro == r.actualMicro
-        case .done, .done: return true
-        case let .error(l), let .error(r): return l == r
-        default: return false
-        }
-    }
 }
 
 // MARK: - API Client

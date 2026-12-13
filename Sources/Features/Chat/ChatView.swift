@@ -793,9 +793,12 @@ final class SpeechRecognizer: NSObject {
     var onResult: ((String) -> Void)?
 
     func startTranscribing() {
-        #if targetEnvironment(simulator)
-        return
+        #if !targetEnvironment(simulator)
+        requestSpeechAuthorization()
         #endif
+    }
+
+    func requestSpeechAuthorization() {
         SFSpeechRecognizer.requestAuthorization { status in
             guard status == .authorized else { return }
             let request = SFSpeechAudioBufferRecognitionRequest()

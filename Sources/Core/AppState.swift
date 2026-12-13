@@ -95,8 +95,7 @@ final class AppState: ObservableObject {
     }
 
     func signOut() async {
-        try? await api.send("DELETE", "/api/auth/session")
-        _ = APIError.unauthorized
+        _ = try? await api.send("DELETE", "/api/auth/session")
         HTTPCookieStorage.shared.cookies?.forEach { HTTPCookieStorage.shared.deleteCookie($0) }
         actor = nil
         phase = .signedOut

@@ -36,7 +36,7 @@ struct ConnectorsView: View {
                                 .autocorrectionDisabled()
 
                             Button {
-                                connect()
+                                Task { await connect() }
                             } label: {
                                 if isConnecting {
                                     ProgressView().tint(.white)
@@ -138,17 +138,16 @@ struct ConnectorsView: View {
         defer { isConnecting = false }
 
         do {
-            let (provider, connected) = try await state.api.postConnectors(
+            let resp = try await state.api.postConnectors(
                 provider: connectProvider.trimmingCharacters(in: .whitespacesAndNewlines),
                 secret: connectSecret.trimmingCharacters(in: .whitespacesAndNewlines)
             )
-            _ = provider
-            if connected {
+            if resp.connected {
                 connectProvider = ""
                 connectSecret = ""
                 await load()
             } else {
-                errorMessage = "\(connectProvider) could not be connected. Check your credentials."
+                errorMessage = "\(resp.provider) could not be connected. Check your credentials."
             }
         } catch {
             if let apiError = error as? APIError, apiError == .unauthorized {

@@ -386,13 +386,15 @@ struct PlansEnvelope: Codable { let plans: [Plan] }
 
 // MARK: - Terminal
 
-struct TerminalResult: Codable {
+struct TerminalResult: Codable, Identifiable {
     let command: String
     let cwd: String
     let stdout: String
     let stderr: String
     let exitCode: Int
     let durationMs: Int
+
+    var id: String { command }
 }
 
 struct TerminalRequest: Encodable {

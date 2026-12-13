@@ -159,12 +159,14 @@ final class APIClient {
         var path = "/api/memory?limit=\(limit)"
         if let agentId { path += "&agentId=\(agentId)" }
         struct MemoryEnvelopeResp: Decodable { let memories: [MemoryItem] }
-        return try await self.get(path).memories
+        let envelope: MemoryEnvelopeResp = try await self.get(path)
+        return envelope.memories
     }
 
     func postMemory(text: String, kind: String = "note", agentId: String? = nil) async throws -> MemoryItem {
         struct MemoryItemResp: Decodable { let item: MemoryItem }
-        return try await self.post("/api/memory", body: MemoryWriteRequest(text: text, kind: kind, agentId: agentId)).item
+        let envelope: MemoryItemResp = try await self.post("/api/memory", body: MemoryWriteRequest(text: text, kind: kind, agentId: agentId))
+        return envelope.item
     }
 
     func deleteMemory(id: String, timeout: TimeInterval = 30) async throws {
@@ -180,13 +182,18 @@ final class APIClient {
         let action: String
     }
 
-    func getConnectors() async throws -> [Connector] {
-        struct ConnectorsResp: Decodable { let connectors: [Connector] }
-        return try await self.get("/api/connectors").connectors
+    struct ConnectorActionResp: Decodable {
+        let provider: String
+        let connected: Bool
     }
 
-    func postConnectors(provider: String, secret: String, meta: [String: String]? = nil, action: String = "connect") async throws -> (provider: String, connected: Bool) {
-        struct ConnectorResp: Decodable { let provider: String; let connected: Bool }
+    func getConnectors() async throws -> [Connector] {
+        struct ConnectorsResp: Decodable { let connectors: [Connector] }
+        let envelope: ConnectorsResp = try await self.get("/api/connectors")
+        return envelope.connectors
+    }
+
+    func postConnectors(provider: String, secret: String, meta: [String: String]? = nil, action: String = "connect") async throws -> ConnectorActionResp {
         return try await self.post("/api/connectors", body: ConnectorActionRequest(provider: provider, secret: secret, meta: meta, action: action))
     }
 
@@ -194,14 +201,16 @@ final class APIClient {
 
     func getTemplates() async throws -> [Template] {
         struct TemplatesResp: Decodable { let templates: [Template] }
-        return try await self.get("/api/templates").templates
+        let envelope: TemplatesResp = try await self.get("/api/templates")
+        return envelope.templates
     }
 
     // MARK: - Plans
 
     func getPlans() async throws -> [Plan] {
         struct PlansResp: Decodable { let plans: [Plan] }
-        return try await self.get("/api/plans").plans
+        let envelope: PlansResp = try await self.get("/api/plans")
+        return envelope.plans
     }
 
     // MARK: - Terminal

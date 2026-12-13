@@ -111,7 +111,6 @@ struct TeammateDetailView: View {
         .alert(deleteError ?? "", isPresented: .constant(deleteError != nil), actions: {
             Button("OK") { deleteError = nil }
         }, message: { Text("") })
-    }
 
     @MainActor
     private func deleteTeammate() async {
@@ -125,7 +124,6 @@ struct TeammateDetailView: View {
             deleteError = APIError.describe(error)
         }
     }
-}
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 12) {

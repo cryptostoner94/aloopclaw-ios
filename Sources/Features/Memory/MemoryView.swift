@@ -39,7 +39,7 @@ struct MemoryView: View {
                             .frame(width: 110)
 
                             Button {
-                                createMemory()
+                                Task { await createMemory() }
                             } label: {
                                 if isCreating {
                                     ProgressView().tint(.white)

@@ -101,11 +101,9 @@ struct TemplateRow: View {
                     .foregroundStyle(Theme.text)
                 HStack(spacing: 6) {
                     CategoryChip(category: template.category)
-                    if let permission = template.permission?.capitalized {
-                        Text(permission)
-                            .font(.system(size: 10))
-                            .foregroundStyle(Theme.secondary)
-                    }
+                    Text(template.permission.capitalized)
+                        .font(.system(size: 10))
+                        .foregroundStyle(Theme.secondary)
                 }
             }
 

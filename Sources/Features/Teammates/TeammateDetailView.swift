@@ -111,6 +111,7 @@ struct TeammateDetailView: View {
         .alert(deleteError ?? "", isPresented: .constant(deleteError != nil), actions: {
             Button("OK") { deleteError = nil }
         }, message: { Text("") })
+    }
 
     @MainActor
     private func deleteTeammate() async {

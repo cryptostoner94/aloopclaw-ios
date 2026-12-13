@@ -28,11 +28,11 @@ struct TerminalView: View {
                                 .autocorrectionDisabled()
                                 .submitLabel(.done)
                                 .onSubmit {
-                                    runCommand()
+                                    Task { await runCommand() }
                                 }
 
                             Button {
-                                runCommand()
+                                Task { await runCommand() }
                             } label: {
                                 if isLoading {
                                     ProgressView().tint(.white)

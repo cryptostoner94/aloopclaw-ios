@@ -103,11 +103,13 @@ struct Teammate: Codable, Identifiable {
     let sshTool: Bool
     let monthlyCapMicro: Int
     let monthlyCap: String?
-    let skills: [Skill]
+    let skills: [Skill]?
     let runs: Int
-    let avatarHue: Int
+    let avatarHue: Int?
 
     var capLabel: String { monthlyCap ?? String(format: "$%.2f", Double(monthlyCapMicro) / 1_000_000) }
+
+    var skillsList: [Skill] { skills ?? [] }
 }
 
 struct TeammatesEnvelope: Codable { let teammates: [Teammate] }

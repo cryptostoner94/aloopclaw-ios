@@ -14,7 +14,10 @@
             "distribution": "production"
           }
         }
-      }
+      },
+      "appId": "aloopclaw-orphsydb",
+      "deviceCategory": "phone"
     }
-  }
+  },
+  "metroPort": 8081
 }

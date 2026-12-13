@@ -12,7 +12,7 @@ struct ChatView: View {
         enum Role: String, Codable { case user, assistant }
         let id: UUID
         let role: Role
-        let text: String
+        var text: String
         let at: Date
         var model: String?
         var failed: Bool = false
@@ -137,10 +137,10 @@ struct ChatView: View {
                         .padding(.bottom, 18)
                     }
                     .scrollDismissesKeyboard(.interactively)
-                    .onChange(of: messages.count) { _ in
+                    .onChange(of: messages.count) {
                         scrollToEnd(proxy)
                     }
-                    .onChange(of: isStreaming) { _ in
+                    .onChange(of: isStreaming) {
                         scrollToEnd(proxy)
                     }
                 }
@@ -464,8 +464,9 @@ struct ChatView: View {
         defer { isStreaming = false }
 
         guard let agentId = await resolveChatAgent() else {
-            errorMessage = "No teammate available to run this chat. Create a teammate first, then try again."
-            let failed = Message(role: .assistant, text: errorMessage ?? "Send failed", failed: true)
+            let msg = "No teammate available to run this chat. Create a teammate first, then try again."
+            errorMessage = msg
+            let failed = Message(role: .assistant, text: msg, failed: true)
             messages.append(failed)
             persist()
             Haptics.error()
@@ -496,7 +497,6 @@ struct ChatView: View {
             var terminal = false
 
             while !terminal {
-                // Poll for new events
                 do {
                     let url = URL(string: state.api.baseURL.absoluteString + "/api/runs/\(runId)/events?after=\(cursor)")!
                     var req = URLRequest(url: url)
@@ -542,7 +542,6 @@ struct ChatView: View {
                     return
                 }
 
-                // Check terminal state
                 do {
                     let run: Run = try await state.api.get("/api/runs/\(runId)")
                     if ["COMPLETED", "FAILED", "CANCELED"].contains(run.state) {
@@ -703,9 +702,9 @@ struct ChatView: View {
 
     private func startDictation() {
         speechRecognizer = SpeechRecognizer()
-        speechRecognizer?.onResult = { [weak self] text in
+        speechRecognizer?.onResult = { text in
             Task { @MainActor in
-                self?.draft = text
+                self.draft = text
             }
         }
         speechRecognizer?.startTranscribing()
@@ -717,12 +716,11 @@ struct ChatView: View {
 
     private func pickAttachment() {
         let controller = UIDocumentPickerViewController(forOpeningContentTypes: [.item])
-        let delegate = AttachmentPickerDelegate { [weak self] url in
-            self?.handleAttachment(url)
+        let delegate = AttachmentPickerDelegate { [self] url in
+            self.handleAttachment(url)
         }
         controller.delegate = delegate
-        // Keep delegate alive
-        objc_setAssociatedObject(controller, &AttachmentPickerDelegate.assocKey, delegate, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        objc_setAssociatedObject(controller, &AttachmentPickerDelegateAssocKey, delegate, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
         if let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
            let root = scene.windows.first?.rootViewController {
             root.present(controller, animated: true)

@@ -10,6 +10,10 @@ struct TeammateDetailView: View {
 
     @State private var showNewTask = false
     @State private var runRef: RunRef?
+    @State private var showEdit = false
+    @State private var showDeleteConfirm = false
+    @State private var isDeleting = false
+    @State private var deleteError: String?
 
     private struct RunRef: Identifiable { let id: String }
 
@@ -38,6 +42,24 @@ struct TeammateDetailView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") { dismiss() }
                         .foregroundStyle(Theme.secondary)
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button {
+                            showEdit = true
+                        } label: {
+                            Label("Edit teammate", systemImage: "pencil")
+                        }
+                        Button(role: .destructive) {
+                            showDeleteConfirm = true
+                        } label: {
+                            Label("Delete teammate", systemImage: "trash.fill")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .foregroundStyle(Theme.secondary)
+                    }
+                    .disabled(isDeleting)
                 }
             }
             .safeAreaInset(edge: .bottom) {
@@ -71,7 +93,39 @@ struct TeammateDetailView: View {
                 .environmentObject(state)
         }
         .presentationDragIndicator(.visible)
+        .sheet(isPresented: $showEdit) {
+            EditTeammateView(teammate: teammate) { updated in
+                onChanged()
+                dismiss()
+            }
+            .environmentObject(state)
+        }
+        .confirmationDialog("Delete teammate?", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                Task { await deleteTeammate() }
+            }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("Archiving \"\(teammate.name)\" removes it from your workspace. This cannot be undone.")
+        }
+        .alert(deleteError ?? "", isPresented: .constant(deleteError != nil), actions: {
+            Button("OK") { deleteError = nil }
+        }, message: { Text("") })
     }
+
+    @MainActor
+    private func deleteTeammate() async {
+        isDeleting = true
+        defer { isDeleting = false }
+        do {
+            try await state.api.deleteTeammate(teammate.id)
+            onChanged()
+            dismiss()
+        } catch {
+            deleteError = APIError.describe(error)
+        }
+    }
+}
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 12) {

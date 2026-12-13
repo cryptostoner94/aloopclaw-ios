@@ -17,9 +17,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0</string>
+	<string>1.1</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>2</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
@@ -84,5 +84,14 @@
 	</dict>
 	<key>ALOOP_BACKEND_URL</key>
 	<string>https://aloopclaw-api.vercel.app</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>ai.aloopclaw.app.chat</string>
+		<string>ai.aloopclaw.app.run</string>
+	</array>
 </dict>
 </plist>

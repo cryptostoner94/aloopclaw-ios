@@ -121,6 +121,107 @@ final class APIClient {
         return try await self.post("/api/runs/\(runId)/cancel", body: Data("{}".utf8), timeout: timeout)
     }
 
+    func retryRun(_ runId: String, timeout: TimeInterval = 30) async throws -> Run {
+        struct RetryResponse: Decodable { let run: Run }
+        return try await self.post("/api/runs/\(runId)/retry", body: Data("{}".utf8), timeout: timeout)
+    }
+
+    // MARK: - Teammates CRUD
+
+    struct PatchTeammateRequest: Encodable {
+        let name: String?
+        let category: String?
+        let permission: String?
+        let instructions: String?
+        let monthlyCapUsd: Double?
+        let browserTool: Bool?
+        let sshTool: Bool?
+        let skills: [String]?
+    }
+
+    func patchTeammate(_ id: String, body: PatchTeammateRequest, timeout: TimeInterval = 30) async throws -> Teammate {
+        return try await self.post("/api/teammates/\(id)", body: body, timeout: timeout)
+    }
+
+    func deleteTeammate(_ id: String, timeout: TimeInterval = 30) async throws {
+        _ = try await self.send("DELETE", "/api/teammates/\(id)", timeout: timeout)
+    }
+
+    // MARK: - Memory
+
+    struct MemoryWriteRequest: Encodable {
+        let text: String
+        let kind: String
+        let agentId: String?
+    }
+
+    func getMemory(agentId: String? = nil, limit: Int = 100) async throws -> [MemoryItem] {
+        var path = "/api/memory?limit=\(limit)"
+        if let agentId { path += "&agentId=\(agentId)" }
+        struct MemoryEnvelopeResp: Decodable { let memories: [MemoryItem] }
+        return try await self.get(path).memories
+    }
+
+    func postMemory(text: String, kind: String = "note", agentId: String? = nil) async throws -> MemoryItem {
+        struct MemoryItemResp: Decodable { let item: MemoryItem }
+        return try await self.post("/api/memory", body: MemoryWriteRequest(text: text, kind: kind, agentId: agentId)).item
+    }
+
+    func deleteMemory(id: String, timeout: TimeInterval = 30) async throws {
+        _ = try await self.send("DELETE", "/api/memory?id=\(id)", timeout: timeout)
+    }
+
+    // MARK: - Connectors
+
+    struct ConnectorActionRequest: Encodable {
+        let provider: String
+        let secret: String
+        let meta: [String: String]?
+        let action: String
+    }
+
+    func getConnectors() async throws -> [Connector] {
+        struct ConnectorsResp: Decodable { let connectors: [Connector] }
+        return try await self.get("/api/connectors").connectors
+    }
+
+    func postConnectors(provider: String, secret: String, meta: [String: String]? = nil, action: String = "connect") async throws -> (provider: String, connected: Bool) {
+        struct ConnectorResp: Decodable { let provider: String; let connected: Bool }
+        return try await self.post("/api/connectors", body: ConnectorActionRequest(provider: provider, secret: secret, meta: meta, action: action))
+    }
+
+    // MARK: - Templates
+
+    func getTemplates() async throws -> [Template] {
+        struct TemplatesResp: Decodable { let templates: [Template] }
+        return try await self.get("/api/templates").templates
+    }
+
+    // MARK: - Plans
+
+    func getPlans() async throws -> [Plan] {
+        struct PlansResp: Decodable { let plans: [Plan] }
+        return try await self.get("/api/plans").plans
+    }
+
+    // MARK: - Terminal
+
+    func postTerminal(command: String, cwd: String? = nil, timeoutMs: Int? = nil) async throws -> TerminalResult {
+        return try await self.post("/api/terminal", body: TerminalRequest(command: command, cwd: cwd, timeoutMs: timeoutMs))
+    }
+
+    func getTerminal() async throws -> TerminalResult {
+        struct TerminalResp: Decodable { let cwd: String; let bins: [String]; let files: [String] }
+        let _: TerminalResp = try await self.get("/api/terminal")
+        return TerminalResult(command: "", cwd: "", stdout: "", stderr: "", exitCode: 0, durationMs: 0)
+    }
+
+    // MARK: - Health
+
+    func getHealth() async throws -> HealthResponse {
+        return try await self.get("/api/health")
+    }
+
     // MARK: - File upload
 
     struct UploadedFile: Decodable {

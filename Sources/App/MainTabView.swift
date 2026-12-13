@@ -5,7 +5,7 @@ struct MainTabView: View {
     @State private var selection: Tab = .home
 
     enum Tab: Hashable {
-        case home, chat, teammates, inbox, usage
+        case home, chat, teammates, inbox, usage, memory, connectors, templates, terminal
     }
 
     var body: some View {
@@ -29,6 +29,22 @@ struct MainTabView: View {
             UsageView()
                 .tabItem { Label("Usage", systemImage: "chart.bar.fill") }
                 .tag(Tab.usage)
+
+            MemoryView()
+                .tabItem { Label("Memory", systemImage: "brain.head.profile") }
+                .tag(Tab.memory)
+
+            ConnectorsView()
+                .tabItem { Label("Connectors", systemImage: "link.circle") }
+                .tag(Tab.connectors)
+
+            TemplatesView()
+                .tabItem { Label("Templates", systemImage: "doc.on.doc") }
+                .tag(Tab.templates)
+
+            TerminalView()
+                .tabItem { Label("Terminal", systemImage: "terminal") }
+                .tag(Tab.terminal)
         }
         .tint(Theme.accent)
     }

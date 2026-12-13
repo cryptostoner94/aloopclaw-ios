@@ -6,17 +6,26 @@ struct InboxView: View {
     @State private var approvals: [Approval] = []
     @State private var runs: [Run] = []
     @State private var isLoading = true
-    @State private var errorMessage: String?
-    @State private var actionError: String?
-    @State private var actingID: String?
-    @State private var runRef: RunRef?
+    @State private var errorMessage: String? = nil
+    @State private var actionError: String? = nil
+    @State private var actingID: String? = nil
+    @State private var runRef: RunRef? = nil
     @State private var segment: Segment = .decisions
+    @State private var searchText = ""
+    @State private var sort: Sort = .recent
+    @State private var selectedForBulk: Set<String> = []
 
     private struct RunRef: Identifiable { let id: String }
 
     private enum Segment: String, CaseIterable {
         case decisions = "Decisions"
         case activity = "Activity"
+    }
+
+    private enum Sort: String, CaseIterable {
+        case recent = "Recent"
+        case oldest = "Oldest"
+        case cost = "Cost"
     }
 
     private var attentionRuns: [Run] {
@@ -27,6 +36,32 @@ struct InboxView: View {
         runs.filter { $0.state != "WAITING_APPROVAL" }
     }
 
+    private var filteredApprovals: [Approval] {
+        guard !searchText.isEmpty else { return approvals.sorted(by: sortOrder) }
+        return approvals.filter { $0.runTitle.localizedCaseInsensitiveContains(searchText) || ($0.agent?.name ?? "").localizedCaseInsensitiveContains(searchText) }.sorted(by: sortOrder)
+    }
+
+    private var filteredActivity: [Run] {
+        guard !searchText.isEmpty else { return activityRuns.sorted(by: sortOrder) }
+        return activityRuns.filter { $0.title.localizedCaseInsensitiveContains(searchText) || ($0.agent?.name ?? "").localizedCaseInsensitiveContains(searchText) }.sorted(by: sortOrder)
+    }
+
+    private func sortOrder(_ a: Approval, _ b: Approval) -> Bool {
+        switch sort {
+        case .recent: return (a.expiresAt ?? .distantPast) > (b.expiresAt ?? .distantPast)
+        case .oldest: return (a.expiresAt ?? .distantPast) < (b.expiresAt ?? .distantPast)
+        case .cost: return a.estimatedMicro > b.estimatedMicro
+        }
+    }
+
+    private func sortOrder(_ a: Run, _ b: Run) -> Bool {
+        switch sort {
+        case .recent: return (a.createdAt ?? .distantPast) > (b.createdAt ?? .distantPast)
+        case .oldest: return (a.createdAt ?? .distantPast) < (b.createdAt ?? .distantPast)
+        case .cost: return a.actualMicro > b.actualMicro
+        }
+    }
+
     var body: some View {
         TabScaffold(title: "Inbox") {
             ScrollView {
@@ -35,7 +70,19 @@ struct InboxView: View {
                         OfflineBanner()
                     }
 
+                    // Search bar
+                    if !approvals.isEmpty || !runs.isEmpty {
+                        searchBar
+                            .padding(.top, 6)
+                    }
+
                     segmentedControl
+
+                    // Sort (activity only)
+                    if segment == .activity && !activityRuns.isEmpty {
+                        sortPicker
+                            .padding(.top, 8)
+                    }
 
                     if isLoading && approvals.isEmpty && runs.isEmpty {
                         LoadingList(rows: 3)
@@ -60,9 +107,14 @@ struct InboxView: View {
                         }
 
                         if segment == .decisions {
-                            decisions
+                            decisionsSection
                         } else {
-                            activity
+                            activitySection
+                        }
+
+                        // Bulk actions
+                        if !selectedForBulk.isEmpty {
+                            bulkActionsBar
                         }
                     }
                 }
@@ -71,14 +123,49 @@ struct InboxView: View {
                 .padding(.bottom, 30)
             }
             .refreshable { await load() }
+            .task {
+                if approvals.isEmpty && runs.isEmpty { await load() }
+            }
+            .sheet(item: $runRef) { ref in
+                RunDetailView(runID: ref.id)
+                    .environmentObject(state)
+            }
         }
-        .task {
-            if approvals.isEmpty && runs.isEmpty { await load() }
+    }
+
+    private var searchBar: some View {
+        HStack {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 13))
+                .foregroundStyle(Theme.tertiary)
+            TextField("Search runs", text: $searchText)
+                .font(.system(size: 14))
+                .foregroundStyle(Theme.text)
+            if !searchText.isEmpty {
+                Button {
+                    searchText = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Theme.tertiary)
+                }
+                .buttonStyle(.plain)
+            }
         }
-        .sheet(item: $runRef) { ref in
-            RunDetailView(runID: ref.id)
-                .environmentObject(state)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(.horizontal, 20)
+    }
+
+    private var sortPicker: some View {
+        Picker("Sort", selection: $sort) {
+            ForEach(Sort.allCases, id: \.self) { value in
+                Text(value.rawValue).tag(value)
+            }
         }
+        .pickerStyle(.segmented)
+        .padding(.horizontal, 20)
     }
 
     private var segmentedControl: some View {
@@ -116,11 +203,12 @@ struct InboxView: View {
             RoundedRectangle(cornerRadius: 13, style: .continuous)
                 .stroke(Theme.stroke, lineWidth: 1)
         )
+        .padding(.horizontal, 20)
     }
 
     @ViewBuilder
-    private var decisions: some View {
-        if approvals.isEmpty && attentionRuns.isEmpty {
+    private var decisionsSection: some View {
+        if filteredApprovals.isEmpty && attentionRuns.isEmpty {
             EmptyStateView(
                 icon: "checkmark.circle",
                 title: "Nothing needs you",
@@ -128,10 +216,10 @@ struct InboxView: View {
             )
             .padding(.top, 6)
         } else {
-            if !approvals.isEmpty {
+            if !filteredApprovals.isEmpty {
                 VStack(alignment: .leading, spacing: 11) {
                     SectionHeader(title: "Waiting on you", subtitle: "The run is paused until you decide.")
-                    ForEach(approvals) { approval in
+                    ForEach(filteredApprovals) { approval in
                         approvalCard(approval)
                     }
                 }
@@ -257,8 +345,8 @@ struct InboxView: View {
     }
 
     @ViewBuilder
-    private var activity: some View {
-        if activityRuns.isEmpty {
+    private var activitySection: some View {
+        if filteredActivity.isEmpty {
             EmptyStateView(
                 icon: "bolt.slash",
                 title: "No activity yet",
@@ -267,13 +355,62 @@ struct InboxView: View {
             .padding(.top, 6)
         } else {
             VStack(spacing: 10) {
-                ForEach(activityRuns) { run in
+                ForEach(filteredActivity) { run in
                     RunListCard(run: run) {
                         runRef = RunRef(id: run.id)
                     }
                 }
             }
         }
+    }
+
+    private var bulkActionsBar: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("\(selectedForBulk.count) selected")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+                Spacer()
+                Button {
+                    selectedForBulk.removeAll()
+                } label: {
+                    Text("Clear selection")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Theme.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 20)
+
+            HStack(spacing: 10) {
+                Button {
+                    Task { await bulkRetry() }
+                } label: {
+                    Text("Retry selected")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 11)
+                        .background(Theme.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    Task { await bulkCancel() }
+                } label: {
+                    Text("Cancel selected")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 11)
+                        .background(Theme.danger, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 10)
+        }
+        .background(Theme.bgElevated)
     }
 
     @MainActor
@@ -317,5 +454,31 @@ struct InboxView: View {
             actionError = APIError.describe(error)
             await load()
         }
+    }
+
+    private func bulkRetry() async {
+        let ids = Array(selectedForBulk)
+        for id in ids {
+            do {
+                _ = try await state.api.retryRun(id)
+            } catch {
+                // continue with others
+            }
+        }
+        selectedForBulk.removeAll()
+        await load()
+    }
+
+    private func bulkCancel() async {
+        let ids = Array(selectedForBulk)
+        for id in ids {
+            do {
+                _ = try await state.api.cancelRun(id)
+            } catch {
+                // continue with others
+            }
+        }
+        selectedForBulk.removeAll()
+        await load()
     }
 }

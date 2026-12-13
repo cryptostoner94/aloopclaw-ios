@@ -147,7 +147,7 @@ struct ChatView: View {
 
                 if let errorMessage, let errorRunId = errorRunId {
                     ErrorBanner(message: errorMessage) {
-                        Task { await retryRun(errorRunId) }
+                        retryRun(errorRunId)
                     }
                     .padding(.horizontal, 20)
                     .padding(.bottom, 8)

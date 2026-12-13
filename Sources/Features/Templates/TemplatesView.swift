@@ -120,6 +120,6 @@ struct TemplateRow: View {
                 .stroke(Theme.stroke, lineWidth: 1)
         )
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(template.name), \(template.category.capitalized), \(template.permission ?? "")")
+        .accessibilityLabel("\(template.name), \(template.category.capitalized), \(template.permission)")
     }
 }

@@ -48,8 +48,8 @@ struct InboxView: View {
 
     private func sortOrder(_ a: Approval, _ b: Approval) -> Bool {
         switch sort {
-        case .recent: return (a.expiresAt ?? .distantPast) > (b.expiresAt ?? .distantPast)
-        case .oldest: return (a.expiresAt ?? .distantPast) < (b.expiresAt ?? .distantPast)
+        case .recent: return a.expiresAt > b.expiresAt
+        case .oldest: return a.expiresAt < b.expiresAt
         case .cost: return a.estimatedMicro > b.estimatedMicro
         }
     }

@@ -107,7 +107,7 @@ struct TeammateDetailView: View {
     }
 
     private var toolCount: Int {
-        (teammate.browserTool ? 1 : 0) + (teammate.sshTool ? 1 : 0) + teammate.skills.filter(\.enabled).count
+        (teammate.browserTool ? 1 : 0) + (teammate.sshTool ? 1 : 0) + teammate.skillsList.filter(\.enabled).count
     }
 
     private var instructionsCard: some View {
@@ -128,10 +128,10 @@ struct TeammateDetailView: View {
                 toolPill("safari", "Browser", on: teammate.browserTool)
                 toolPill("terminal", "SSH", on: teammate.sshTool)
             }
-            if !teammate.skills.isEmpty {
+            if !teammate.skillsList.isEmpty {
                 DividerLine()
                 VStack(alignment: .leading, spacing: 8) {
-                    ForEach(teammate.skills) { skill in
+                    ForEach(teammate.skillsList) { skill in
                         HStack(spacing: 8) {
                             Image(systemName: skill.enabled ? "checkmark.seal.fill" : "xmark.seal")
                                 .font(.system(size: 11))

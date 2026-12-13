@@ -6,11 +6,11 @@
         "xcode": "27",
         "profiles": {
           "development": {
-            "command": "./scripts/build-ios.sh",
+            "command": "bash scripts/build-ios.sh",
             "artifact": "build/simulator/AloopClaw-simulator.zip"
           },
           "production": {
-            "command": "./scripts/build-ios.sh",
+            "command": "bash scripts/build-ios.sh",
             "artifact": "build/device/AloopClaw-unsigned.ipa",
             "distribution": "production"
           }

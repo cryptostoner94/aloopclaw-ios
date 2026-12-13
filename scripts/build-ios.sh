@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds AloopClaw without an Xcode project.
 # Requires an iPhoneOS SDK (and, for the simulator slice, an iPhoneSimulator SDK).
-set -euo pipefail
+set -eu
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${OUT:-$ROOT/build}"

@@ -315,3 +315,95 @@ struct CreateTaskRequest: Encodable {
     let bulkContext: String
     let requireApproval: Bool
 }
+
+// MARK: - Health
+
+struct HealthResponse: Codable {
+    let status: String
+    let db: String
+    let ts: String
+
+    var isOk: Bool { status == "ok" }
+}
+
+// MARK: - Memory
+
+struct MemoryItem: Codable, Identifiable {
+    let id: String
+    let content: String
+    let kind: String?
+    let source: String?
+    let createdAt: Date?
+    var metadata: [String: String]?
+
+    var idValue: String { id }
+}
+
+struct MemoryEnvelope: Codable { let memories: [MemoryItem] }
+
+// MARK: - Connectors
+
+struct Connector: Codable, Identifiable {
+    let id: String
+    let provider: String
+    let status: String
+    let label: String?
+    let configured: Bool
+    let lastSync: Date?
+
+    var idValue: String { id }
+    var isConnected: Bool { status == "connected" }
+}
+
+struct ConnectorsEnvelope: Codable { let connectors: [Connector] }
+
+struct ConnectorResolveRequest: Encodable {
+    let provider: String
+    let externalId: String
+}
+
+struct ConnectorResolveResponse: Codable {
+    let resolved: Bool
+    let externalId: String
+    let label: String?
+}
+
+// MARK: - Plans
+
+struct Plan: Codable, Identifiable {
+    let id: String
+    let name: String
+    let price: String
+    let features: [String]
+    let isPopular: Bool
+
+    var idValue: String { id }
+}
+
+struct PlansEnvelope: Codable { let plans: [Plan] }
+
+// MARK: - Terminal
+
+struct TerminalResult: Codable {
+    let command: String
+    let cwd: String
+    let stdout: String
+    let stderr: String
+    let exitCode: Int
+    let durationMs: Int
+}
+
+struct TerminalRequest: Encodable {
+    let command: String
+    let cwd: String?
+    let timeoutMs: Int?
+}
+
+// MARK: - Chat runs
+
+struct ChatRunRequest: Encodable {
+    let agentId: String
+    let title: String
+    let instructions: String
+    let requireApproval: Bool
+}

@@ -1,0 +1,22 @@
+{
+  "defaultPlatform": "ios",
+  "platforms": {
+    "ios": {
+      "appId": "95635",
+      "build": {
+        "xcode": "27",
+        "profiles": {
+          "development": {
+            "command": "./scripts/build-ios.sh",
+            "artifact": "build/simulator/AloopClaw-simulator.zip"
+          },
+          "production": {
+            "command": "./scripts/build-ios.sh",
+            "artifact": "build/device/AloopClaw-unsigned.ipa",
+            "distribution": "production"
+          }
+        }
+      }
+    }
+  }
+}

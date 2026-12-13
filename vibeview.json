@@ -2,7 +2,6 @@
   "defaultPlatform": "ios",
   "platforms": {
     "ios": {
-      "appId": "95635",
       "build": {
         "xcode": "27",
         "profiles": {

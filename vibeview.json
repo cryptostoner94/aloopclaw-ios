@@ -3,14 +3,13 @@
   "platforms": {
     "ios": {
       "build": {
-        "xcode": "27",
         "profiles": {
           "development": {
-            "command": "bash scripts/build-ios.sh",
+            "command": "SDK=$(xcrun --sdk iphonesimulator --show-sdk-path) && mkdir -p build/simulator && xcrun swiftc -sdk \"$SDK\" -target arm64-apple-ios17.0-simulator -O -whole-module-optimization -module-name AloopClaw -parse-as-library $(find Sources -name '*.swift' | sort) -o build/simulator/AloopClaw && APP=build/simulator/AloopClaw.app && rm -rf \"$APP\" && mkdir -p \"$APP\" && cp build/simulator/AloopClaw \"$APP\"/AloopClaw && cp Sources/Support/Info.plist \"$APP\"/Info.plist && sips -z 120 120 Sources/Resources/Assets.xcassets/AppIcon.appiconset/icon-120.png --out \"$APP\"/AppIcon60x60@2x.png && sips -z 180 180 Sources/Resources/Assets.xcassets/AppIcon.appiconset/icon-180.png --out \"$APP\"/AppIcon60x60@3x.png && chmod 755 \"$APP\"/AloopClaw && cd build/simulator && ditto -c -k --sequesterRsrc --keepParent AloopClaw.app ../AloopClaw-simulator.zip",
             "artifact": "build/simulator/AloopClaw-simulator.zip"
           },
           "production": {
-            "command": "bash scripts/build-ios.sh",
+            "command": "SDK=$(xcrun --sdk iphoneos --show-sdk-path) && mkdir -p build/device/Payload && xcrun swiftc -sdk \"$SDK\" -target arm64-apple-ios17.0 -O -whole-module-optimization -module-name AloopClaw -parse-as-library $(find Sources -name '*.swift' | sort) -o build/device/AloopClaw && APP=build/device/Payload/AloopClaw.app && rm -rf \"$APP\" && mkdir -p \"$APP\" && cp build/device/AloopClaw \"$APP\"/AloopClaw && cp Sources/Support/Info.plist \"$APP\"/Info.plist && sips -z 120 120 Sources/Resources/Assets.xcassets/AppIcon.appiconset/icon-120.png --out \"$APP\"/AppIcon60x60@2x.png && sips -z 180 180 Sources/Resources/Assets.xcassets/AppIcon.appiconset/icon-180.png --out \"$APP\"/AppIcon60x60@3x.png && chmod 755 \"$APP\"/AloopClaw && cd build/device/Payload && zip -qry ../AloopClaw-unsigned.ipa AloopClaw.app",
             "artifact": "build/device/AloopClaw-unsigned.ipa",
             "distribution": "production"
           }

@@ -76,7 +76,7 @@ struct TeammateDetailView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 13) {
-                AvatarView(name: teammate.name, hue: teammate.avatarHue, size: 56)
+                AvatarView(name: teammate.name, hue: teammate.avatarHue ?? 0, size: 56)
                 VStack(alignment: .leading, spacing: 5) {
                     Text(teammate.name)
                         .font(.title3.weight(.semibold))

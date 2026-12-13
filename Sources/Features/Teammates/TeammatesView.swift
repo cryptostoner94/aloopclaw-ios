@@ -191,7 +191,7 @@ struct TeammateCard: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            AvatarView(name: teammate.name, hue: teammate.avatarHue, size: 46)
+            AvatarView(name: teammate.name, hue: teammate.avatarHue ?? 0, size: 46)
 
             VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 7) {

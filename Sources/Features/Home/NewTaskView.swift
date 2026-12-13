@@ -158,7 +158,7 @@ struct NewTaskView: View {
         } label: {
             HStack(spacing: 11) {
                 if let selectedAgent {
-                    AvatarView(name: selectedAgent.name, hue: selectedAgent.avatarHue, size: 32)
+                    AvatarView(name: selectedAgent.name, hue: selectedAgent.avatarHue ?? 0, size: 32)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(selectedAgent.name)
                             .font(.system(size: 15, weight: .semibold))
